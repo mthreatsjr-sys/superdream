@@ -5,7 +5,8 @@ on:
 
 jobs:
   check:
-    runs-on: macos-latest
+    runs-on: macos-14
+    
     steps:
       - name: Check Xcode
         run: xcodebuild -version
