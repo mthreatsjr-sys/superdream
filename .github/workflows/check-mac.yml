@@ -13,5 +13,8 @@ jobs:
       - name: Install dependencies
         run: brew install cmake xcodegen
 
-      - name: Run SuperDream setup
+      - name: Prepare SuperDream
         run: ./setup phone
+
+      - name: List build schemes
+        run: xcodebuild -list -project ios/superdream.xcodeproj
