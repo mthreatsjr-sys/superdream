@@ -17,6 +17,9 @@ enum {
     callback = 0x030022c4, field = 0x08085e5d, tasks = 0x03005e00, menu = 0x0203cd90,
     windows = 0x02020004, choices = 0x080e2059, systemMenu = 0x080c7269,
     personalMenu = 0x0816af99, itemsMenu = 0x0816b249,
+    itemsSetup = 0x0816b07d, listSetup = 0x0816c159, depositFade = 0x0816b2f1,
+    bagSetup = 0x081aad8d, bag = 0x0203ce54, depositDone = 0x0816b31d,
+    depositField = 0x0816b33d, depositReturn = 0x0816b369,
     personalQuestion = 0x0816aed9, inboxSetup = 0x0816b0a9, inboxMenu = 0x0816b675,
     mailSelect = 0x0816b731,
     mailMenu = 0x0816b82d, mailErase = 0x0816b9d9,
@@ -44,17 +47,32 @@ enum {
     fromBag = 0x080c81f9, itemTable = 0x085839a0
 };
 
+// The action window is torn down before the list or deposit Bag exists.
+// The Bag also reloads the field before restoring the action window.
+// Require the PC-specific return target even when the callback is shared.
+static bool depositTransition(const GameReadPort *c, unsigned cb) {
+    if (cb == bagSetup || cb == depositDone)
+        return word(c, bag+4) == depositDone && byte(c, bag+8) == 6;
+    return (cb == 0x080860c9 || cb == 0x080860f5) && word(c, fieldReturn) == depositField;
+}
+
 static unsigned owner(const GameReadPort *c) {
     if (!c) return 0;
     unsigned cb = word(c, callback);
     // Between tasks the setup/return callback itself owns the screen.
     // Never carry a PC page across a generic party or field transition.
+    bool itemPC = c->advanced && c->crc32 == 0x1f1c08fb && byte(c, 0x03000f2c);
+    if (itemPC && depositTransition(c, cb)) return callback;
     if (cb == readerDone || cb == rosterDone) return callback;
     if (cb == 0x080860c9 || cb == 0x080860f5) {
         unsigned returning = word(c, fieldReturn);
         if (returning == 0x0816b921 || returning == 0x0816bb49) return callback;
-        for (unsigned task = tasks; task < tasks + 40*16; task += 40)
-            if (byte(c, task+4) && word(c, task) == mailReturn) return callback;
+        for (unsigned task = tasks; task < tasks + 40*16; task += 40) {
+            if (!byte(c, task+4)) continue;
+            unsigned fn = word(c, task);
+            if (fn == mailReturn) return callback;
+            if (itemPC && fn == depositReturn) return task;
+        }
         return 0;
     }
     if (cb == letterReader || cb == letterSetup) {
@@ -70,6 +88,9 @@ static unsigned owner(const GameReadPort *c) {
     for (unsigned task = tasks; task < tasks + 40*16; task += 40) {
         if (!byte(c, task+4)) continue;
         switch (word(c, task)) {
+            case itemsSetup: case listSetup: case depositFade: case depositReturn:
+                if (itemPC) return task;
+                break;
             case choices: case personalMenu: case itemsMenu: case systemMenu: return task;
             case inboxSetup: case inboxMenu: case mailSelect: case mailMenu: case mailErase: return task;
             case mailReadFade: case mailGiveFade: case mailReturn: return task;
@@ -394,6 +415,15 @@ static bool terminal(const GameReadPort *c, StorageState *s, StorageAction *acti
         label(c, 0x085eb198, actions[s->count-1].label, sizeof(actions[0].label));
 }
 
+static bool itemsPage(const GameReadPort *c, StorageState *s, StorageAction *actions) {
+    s->mode = StorageItems;
+    s->count = 4;
+    if (s->cursor < 0 || s->cursor >= s->count) return false;
+    for (int i = 0; i < s->count; i++)
+        if (!label(c, word(c, 0x085dfedc+8*i), actions[i].label, sizeof(actions[i].label))) return false;
+    return label(c, word(c, 0x085dfea4+4*s->cursor), s->prompt, sizeof(s->prompt));
+}
+
 static bool fieldMenu(const GameReadPort *c, unsigned task, StorageState *s, StorageAction *actions) {
     unsigned fn = word(c, task);
     if (word(c, windows) != 0x1b0f0200 || (word(c, windows+12) & 0xffffff) != 0x010100 ||
@@ -423,12 +453,8 @@ static bool fieldMenu(const GameReadPort *c, unsigned task, StorageState *s, Sto
     } else if (fn == personalMenu) {
         if (word(c, windows+16) != 0x00010f06 || !personalPage(c, s, actions)) return false;
     } else {
-        s->mode = StorageItems;
-        s->count = 4;
-        if (word(c, windows+16) != 0x00010f08 || s->cursor >= s->count) return false;
-        for (int i = 0; i < s->count; i++)
-            if (!label(c, word(c, 0x085dfedc+8*i), actions[i].label, sizeof(actions[i].label))) return false;
-        if (!label(c, word(c, 0x085dfea4+4*s->cursor), s->prompt, sizeof(s->prompt))) return false;
+        return word(c, windows+16) == 0x00010f08 && byte(c, menu+4) == 3 &&
+               itemsPage(c, s, actions);
     }
     return s->cursor < s->count && s->count == (int)byte(c, menu+4) + 1;
 }
@@ -719,7 +745,19 @@ bool storageRead(StorageState *out, StorageAction actions[StorageRows]) {
     const GameReadPort *c = gameReadFrame();
     unsigned task = owner(c);
     if (!task) return takeMailAlert(c, out);
-    if (task == callback) return busy(out);
+    // Build an inert page even when resuming mid-transition without a prior
+    // menu. The list task stores Withdraw/Toss as 0/1 (menu rows 0/2).
+    unsigned fn = word(c, task);
+    if (task == callback) {
+        if (!depositTransition(c, fn)) return busy(out);
+        out->cursor = 1;
+        return itemsPage(c, out, actions);
+    }
+    if (fn == itemsSetup || fn == listSetup || fn == depositFade || fn == depositReturn) {
+        if (fn == listSetup) out->cursor = 2 * half(c, task+14);
+        else if (fn != itemsSetup) out->cursor = 1;
+        return itemsPage(c, out, actions);
+    }
     out->ready = !(byte(c, 0x02037fdb) & 128) && !half(c, 0x030022ec);
     switch (word(c, callback)) {
         case browser: return browserPage(c, out, actions);

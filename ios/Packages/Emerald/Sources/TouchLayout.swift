@@ -16,7 +16,7 @@ extension Layout {
 }
 
 struct TouchLayout {
-  let thumb: CGRect     // where a thumb raises the stick
+  let thumb: CGRect     // stable Move target for accessibility and rehearsals
   let action, menu, item, library, original: CGPoint
   /// Keep panel buttons out of the two navigation targets, even when the
   /// camera cutout makes the left and right landscape insets asymmetric.

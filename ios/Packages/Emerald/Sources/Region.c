@@ -37,6 +37,24 @@ static unsigned mapHeader(const GameReadPort *c, unsigned id) {
     return header >= 0x08000000 && header < 0x09000000 ? header : 0;
 }
 
+// The route is visible from Littleroot before the live grid changes maps.
+bool route101Grass(uint8_t *out) {
+    const GameReadPort *c = gameReadFrame();
+    if (!c || !out) return false;
+    unsigned header = mapHeader(c, 0x1000);
+    if (!header) return false;
+    unsigned layout = c->word(header);
+    if (layout < 0x08000000 || layout > 0x09000000-24 ||
+        c->word(layout) != 20 || c->word(layout+4) != 20) return false;
+    unsigned grid = c->word(layout+12);
+    if (grid < 0x08000000 || grid > 0x09000000-800) return false;
+    for (int i = 0; i < 400; i++) {
+        unsigned tile = c->half(grid + 2*i) & 1023;
+        out[i] = (tile == 0xd || tile == 0x1c6 || tile == 0x1c7) ? 255 : 0;
+    }
+    return true;
+}
+
 static bool loadedAlternate(const GameReadPort *c, unsigned index, unsigned save,
                             unsigned header, unsigned layout) {
     return index && header && save >= 0x02000000 && save <= 0x02040000-52 &&

@@ -702,7 +702,11 @@ private struct CardLayout {
       let distance: CGFloat = 1640
       transform.m34 = -1 / distance
       transform = CATransform3DRotate(transform, motion.pitch, 1, 0, 0)
-      mount.layer.transform = CATransform3DRotate(transform, motion.yaw, 0, 1, 0)
+      transform = CATransform3DRotate(transform, motion.yaw, 0, 1, 0)
+      // Keep the perspective, but don't tilt either half behind the backdrop.
+      transform.m13 = 0
+      transform.m23 = 0
+      mount.layer.transform = transform
       let rim = layout.plate.width * motion.zoom / (1 - CardPress.size.height / (2 * distance))
       edge.bounds = CGRect(x: 0, y: 0, width: rim, height: 7 * scale)
       edge.position = center

@@ -6,8 +6,11 @@ import simd
 final class TouchPilot {
   enum Stage: Equatable {
     case walking   // the player is free
+    case transition  // Keep the thumb through a field lock without sending input.
     case choosing  // a menu or an answer over the live scene
-    case waiting   // the cartridge is speaking or moving people
+    case waiting   // the cartridge is speaking
+
+    var acceptsStick: Bool { self == .walking || self == .transition }
   }
   // Direction and length as in Pad. The last push survives until one frame
   // has seen it, so the shortest flick still turns the traveller.
@@ -32,6 +35,7 @@ final class TouchPilot {
     sprint = false
     hop = false
     taps = 0
+    reply = false
     errand = nil
     steps = nil
     facing = 0
@@ -70,6 +74,9 @@ final class TouchPilot {
     flick = .zero
     defer { reply = false }
     switch stage {
+    case .transition:
+      facing = 0
+      return Pad()
     case .waiting:
       facing = 0
       pad.taps = reply ? 1 : 0

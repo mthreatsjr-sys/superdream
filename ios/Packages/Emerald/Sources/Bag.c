@@ -89,7 +89,7 @@ static bool itemController(const GameReadPort *c, unsigned fn) {
   bool hill = battleHillMenu(c, flags);
   bool paired = flags == BattleTrainerDouble || flags == BattleTwoTrainers ||
                 (hill && flags == BattleHillPair);
-  if ((!hill && !paired && !battleWildSingle(flags) && flags != 12) ||
+  if ((!hill && !paired && !battlePlainSingle(flags)) ||
       byte(c, 0x0202406c) != (paired ? 4 : 2) ||
       (active != 1 && !(paired && active == 4)))
     return false;
@@ -309,7 +309,7 @@ bool bagMenuVisible(void) {
     if (flags == BattleHillPair || flags == BattleHillSingle)
       return localBattleBag(c);
     return dest == 0x08059d51 && location == 1 &&
-           (battleWildSingle(flags) || flags == 12 ||
+           (battlePlainSingle(flags) ||
             flags == BattleTrainerDouble || flags == BattleTwoTrainers);
 }
 

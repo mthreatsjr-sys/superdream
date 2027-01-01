@@ -1,7 +1,7 @@
 // Linear-light ramps for vegetation, boulders, and ground.
 #pragma once
 #define LOOK_GRASS float3(0.0240f,0.0880f,0.0220f),float3(0.0580f,0.1720f,0.0280f),float3(0.1450f,0.3050f,0.0360f),float3(0.2900f,0.4600f,0.0480f),float3(0.4600f,0.5950f,0.0680f),float3(0.7000f,0.7450f,0.1400f)
-#define LOOK_TALL float3(0.0140f,0.0700f,0.0260f),float3(0.0380f,0.1380f,0.0320f),float3(0.0920f,0.2450f,0.0400f),float3(0.1900f,0.3750f,0.0500f),float3(0.3300f,0.5100f,0.0700f),float3(0.5300f,0.6650f,0.1300f)
+#define LOOK_TALL float3(0.0060f,0.0460f,0.0230f),float3(0.0120f,0.0990f,0.0420f),float3(0.0190f,0.1810f,0.0640f),float3(0.0343f,0.2961f,0.0976f),float3(0.1000f,0.4360f,0.1420f),float3(0.2950f,0.6240f,0.2140f)
 #define LOOK_BARK float3(0.0350f,0.0240f,0.0360f),float3(0.3600f,0.2150f,0.1300f)
 #define LOOK_COOL float3(0.9200f,1.0000f,1.0500f)
 #define LOOK_WARM float3(1.0500f,1.0000f,0.9000f)

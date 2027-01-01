@@ -189,8 +189,7 @@ static enum Picker battlePicker(const GameReadPort *c, unsigned cb) {
         !palaceRoster(flags, origin, trainer, size,
                       word(c, FacilityTrainerPool)))
       return noPicker;
-  } else if (!hill && !pair && !mixed && !battleWildSingle(flags) &&
-             flags != 12) {
+  } else if (!hill && !pair && !mixed && !battlePlainSingle(flags)) {
     return noPicker;
   }
   if (byte(c, 0x0202406c) != (pair || mixed ? 4 : 2) ||
@@ -404,7 +403,7 @@ bool partyMenuVisible(void) {
       flags == PikeWild || pyramidBattle(flags) || palaceBattle(flags))
     return battlePicker(c, cb) == livePicker;
   return dest == returnBattle &&
-         ((kind == 1 && (battleWildSingle(flags) || flags == 12)) ||
+         ((kind == 1 && battlePlainSingle(flags)) ||
           (kind == 0x11 &&
            (flags == BattleTrainerDouble || flags == BattleTwoTrainers)));
 }

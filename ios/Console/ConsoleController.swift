@@ -180,6 +180,10 @@ import PlatformKit
         if CommandLine.arguments.contains("-UITest"), CommandLine.arguments.contains("-Study"),
           Library.directory != URL.applicationSupportDirectory { item.study = true }
       #endif
+      // Finish an interrupted restore first, since it replaces the same files.
+      try Library.recover(item)
+      try PlatformKit.Library(directory: Library.directory, adapters: [])
+        .discardOutdatedResume(item.slot)
       child = package.makeController(for: item, content: root) { [weak self] in self?.showLibrary() }
     } else {
       try Library.recover(item)

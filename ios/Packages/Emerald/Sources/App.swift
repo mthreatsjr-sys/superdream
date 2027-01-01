@@ -384,7 +384,8 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
   private var stage: TouchPilot.Stage {
     guard let game else { return .waiting }
     if game.dialogue.startMenu.page != nil || (game.dialogue.page?.choice ?? -1) >= 0 { return .choosing }
-    return game.dialogue.page != nil || game.panels.visible || gameLocked() ? .waiting : .walking
+    if game.dialogue.page != nil || game.panels.visible || game.hasMenuPage { return .waiting }
+    return gameLocked() ? .transition : .walking
   }
   /// Screens that only show something go on with a tap anywhere, as with A.
   private var passive: Bool {
@@ -733,7 +734,10 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     if waitingSince == nil {
       waitingSince = time
       previousField = nil
-      letGo()
+      if living && roaming && stage.acceptsStick {
+        touch.update(nil, stage: .transition)
+        game.pad = Pad()
+      } else { letGo() }
     }
     if game.awaitingPresentation || renderer?.failedToPrepare(game) == true {
       preparation.stopAnimating()
@@ -803,12 +807,12 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
     let smooth = canMove && fast && !strike
     if !smooth { previousField = nil }
     for i in 0..<ticks {
-      if roaming != living {
+      if unclaimedTicks == 0 && roaming != living {
         letGo()
         living = roaming
         field?.follow.touch.enabled = living
       }
-      if living, let field { game.pad = touch.pilot.frame(field, stage: stage) }
+      if unclaimedTicks == 0, living, let field { game.pad = touch.pilot.frame(field, stage: stage) }
       #if targetEnvironment(macCatalyst)
         MacKeys.merge(&game.pad)
       #endif
@@ -821,7 +825,8 @@ final class GameController: UIViewController, UIAdaptivePresentationControllerDe
       if game.awaitingPresentation {
         if unclaimedTicks == 0 {
           previousField = nil
-          letGo()
+          if living { touch.update(nil, stage: .transition) }
+          else { letGo() }
         }
         unclaimedTicks += 1
         // Do not send taps into an unseen screen. A short handoff can

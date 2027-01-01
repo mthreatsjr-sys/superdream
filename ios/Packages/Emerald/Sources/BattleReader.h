@@ -97,6 +97,11 @@ static inline bool battleWildSingle(uint32_t flags) {
   return flags == 4 || flags == BattleSummitWild ||
          (flags == IslandWild && islandBattle());
 }
+// Saving Birch from the Zigzagoon. Its party and bag work as in any other single.
+enum { BattleRescue = 0x14 };
+static inline bool battlePlainSingle(uint32_t flags) {
+  return battleWildSingle(flags) || flags == 12 || flags == BattleRescue;
+}
 enum { BattleArenaSingle = 0x4000c, BattleArenaRoom = 0x1e1a };
 static inline bool battleArenaRoster(unsigned flags, int origin, unsigned id,
                                      unsigned count) {

@@ -150,6 +150,7 @@ final class Grove {
     init(_ device: MTLDevice, root: URL) { (self.device, self.root) = (device, root) }
 
     func remember(_ grove: Grove?, for key: String) {
+      if key == Grove.name(Region.route) { grove?.alignRouteGrass() }
       kept[key] = .some(grove)
       order.append(key)
       if order.count > 14 { kept[order.removeFirst()] = nil }
@@ -300,6 +301,36 @@ final class Grove {
     }
     field = t
   }
+  // The first route's painted patches cut across some tile edges. Match both
+  // the ground and the blade roots once on the game thread, before drawing.
+  private func alignRouteGrass() {
+    var grass = [UInt8](repeating: 0, count: 400)
+    guard route101Grass(&grass) else { return }
+    func shade(_ x: Float, _ z: Float) -> UInt8? {
+      guard x >= -0.5, x < 19.5, z >= -0.5, z < 19.5 else { return nil }
+      return grass[Int(z + 0.5) * 20 + Int(x + 0.5)]
+    }
+    let soil = buffer.contents() + table["field0"]![0]
+    for j in 0..<size.1 {
+      let z = rect.y + (Float(j) + 0.5) / 8
+      for i in 0..<size.0 {
+        if let value = shade(rect.x + (Float(i) + 0.5) / 8, z) {
+          soil.storeBytes(of: value, toByteOffset: 4 * (j * size.0 + i) + 2, as: UInt8.self)
+        }
+      }
+    }
+    field.replace(region: MTLRegionMake2D(0, 0, size.0, size.1), mipmapLevel: 0, slice: 0,
+      withBytes: soil, bytesPerRow: size.0 * 4, bytesPerImage: size.0 * size.1 * 4)
+    // SlimTuft.at.xz is in 1/256 tiles and form.z selects the tall palette.
+    let span = table["tufts"]!
+    for i in 0..<span[1] {
+      let tuft = buffer.contents() + span[0] + i * 24
+      let x = rect.x + Float(tuft.load(as: UInt16.self)) / 256
+      let z = rect.y + Float(tuft.load(fromByteOffset: 4, as: UInt16.self)) / 256
+      if let value = shade(x, z) { tuft.storeBytes(of: value, toByteOffset: 10, as: UInt8.self) }
+    }
+  }
+
   /// Green blades of a map that has new ones. Ash, reeds and dry stalks stay.
   static func replacesGrass(_ chunk: RegionChunk, in mesh: MTLBuffer) -> Bool {
     let (material, start, vertex, count) = (chunk.material, chunk.start, chunk.vertex, chunk.count)

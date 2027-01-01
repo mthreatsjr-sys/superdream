@@ -132,10 +132,9 @@ final class TouchControls: UIView {
     var origin: CGPoint
     let start: CGPoint
     let time: TimeInterval
-    var raised: Bool
+    var canTap: Bool
     var sprint = false
     var last = CGPoint.zero
-    var paused = false  // The cartridge took over while the thumb stayed down
   }
   private var thumb: Thumb?
   private var taps = [Int: CGPoint]()
@@ -223,27 +222,21 @@ final class TouchControls: UIView {
     if next != stage {
       stage = next
       quiet = 0
-      if next != .walking {
-        if thumb?.raised == true { stick.hide() }
-        if var t = thumb {
-          t.paused = t.raised
-          t.raised = false
-          thumb = t
-        }
-        pilot.push = .zero
-        pilot.sprint = false
+      if !next.acceptsStick {
+        drop()
+      } else if next == .transition {
+        // Keep the finger, never a queued interaction with the previous map.
+        thumb?.canTap = false
         taps.removeAll()
-      } else if var t = thumb, t.paused {
-        t.paused = false
-        t.raised = true
-        stick.show(at: t.origin)
+        pilot.reset()
+      } else if var t = thumb {
         steer(&t, to: t.last)
         thumb = t
       }
     }
     quiet += 1
     // A door or a step between maps locks the field for a moment. Do not blink.
-    let present = free || (next == .waiting && quiet < 14 && !menu.isHidden)
+    let present = free || ((next == .waiting || next == .transition) && quiet < 14 && !menu.isHidden)
     fade(menu, present)
     if let id = field.map({ Int($0.registered) }), id != registered { register(id) }
     fade(item, present && registered > 0)
@@ -316,7 +309,8 @@ final class TouchControls: UIView {
     }
     let face = looking?() ?? Int(field.face)
     if let t = ready(face) { return t }
-    if let v = thumb?.raised == true ? pilot.push : nil, abs(v.x) > 0.3, abs(v.y) > 0.3,
+    let v = pilot.push
+    if thumb != nil, abs(v.x) > 0.3, abs(v.y) > 0.3,
       let t = ready(face > 2 ? (v.y > 0 ? 1 : 2) : (v.x > 0 ? 4 : 3))
     { return t }
     if field.here.kind != TouchNothing { return field.here }
@@ -427,42 +421,32 @@ final class TouchControls: UIView {
 
   // A finger is a number, a place and a time, so a rehearsal can play one too.
   func began(_ id: Int, at p: CGPoint, time: TimeInterval) {
-    if stage != .walking {
-      // Speech answers a tap anywhere. A thumb held on the stick does not count.
+    guard serves == .field else { return }
+    if !stage.acceptsStick {
       if advancing == nil {
         advancing = id
         advance?(true)
       }
-    } else if thumb == nil, layout?.thumb.contains(p) == true {
-      // Over something that can be tapped, wait to learn which it is.
-      let direct = target(at: p) == nil
-      thumb = Thumb(id: id, origin: p, start: p, time: time, raised: direct, last: p)
-      if direct {
-        stick.show(at: p)
-        press.impactOccurred(intensity: 0.4)
-      }
+    } else if thumb == nil {
+      // Buttons receive their own touches. Anywhere else can start a drag.
+      thumb = Thumb(id: id, origin: p, start: p, time: time, canTap: stage == .walking, last: p)
+      stick.show(at: p)
+      press.impactOccurred(intensity: 0.4)
       turn.prepare()
-    } else {
+    } else if stage == .walking {
       taps[id] = p
     }
   }
   func moved(_ id: Int, to p: CGPoint) {
     guard var t = thumb, t.id == id else { return }
     t.last = p
-    if stage == .walking {
-      if !t.raised {
-        guard hypot(p.x - t.start.x, p.y - t.start.y) > 7 else { return }
-        t.raised = true
-        t.origin = t.start
-        stick.show(at: t.origin)
-      }
-      steer(&t, to: p)
-    }
+    steer(&t, to: p)
     thumb = t
   }
   private func steer(_ t: inout Thumb, to p: CGPoint) {
     var d = CGVector(dx: p.x - t.origin.x, dy: p.y - t.origin.y)
     var r = hypot(d.dx, d.dy)
+    if r >= 9 { t.canTap = false }
     // The ring follows a thumb that outruns it, so a reversal answers at once.
     let slack = TouchStick.reach + 12
     if r > slack {
@@ -475,6 +459,7 @@ final class TouchControls: UIView {
     t.sprint = r > (t.sprint ? 31 : 37)
     let shown = min(1, TouchStick.reach / max(r, 0.01))
     stick.move(CGVector(dx: d.dx * shown, dy: d.dy * shown), sprint: t.sprint && field?.shoes == true)
+    guard stage == .walking else { return }
     pilot.sprint = t.sprint
     let push = Self.shape(d)
     pilot.push = push
@@ -511,11 +496,11 @@ final class TouchControls: UIView {
       pilot.push = .zero
       pilot.sprint = false
       heading = 0
-      if t.raised {
-        stick.hide()
-        if !cancelled { release.impactOccurred(intensity: 0.25) }
+      stick.hide()
+      if !cancelled { release.impactOccurred(intensity: 0.25) }
+      if !cancelled, t.canTap, time - t.time < 0.3, hypot(p.x - t.start.x, p.y - t.start.y) < 9 {
+        touchWorld(at: p)
       }
-      if !cancelled, time - t.time < 0.3, hypot(p.x - t.start.x, p.y - t.start.y) < 9 { touchWorld(at: p) }
     } else if let start = taps.removeValue(forKey: id), !cancelled, hypot(p.x - start.x, p.y - start.y) < 16 {
       touchWorld(at: p)
     }

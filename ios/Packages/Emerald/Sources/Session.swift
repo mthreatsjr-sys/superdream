@@ -2,6 +2,7 @@ import Foundation
 import simd
 #if EMERALD_PACKAGE
 import CartridgeUI
+import enum PlatformKit.QuickResume
 #endif
 
 typealias V2 = SIMD2<Float>
@@ -208,7 +209,13 @@ final class Session {
       if item.rescuePreview {
         try load(fixtureRoot.appendingPathComponent("rescue.state"))
       } else if fm.fileExists(atPath: resume.path) {
-        try load(resume)
+        do {
+          try load(resume)
+        } catch Failure.checkpoint {
+          guard !item.study, Int(gameBoot(item.url.path, save.path)) == size else {
+            throw Failure.checkpoint
+          }
+        }
       } else if item.study {
         var start = "spawn"
         #if DEBUG
@@ -267,7 +274,12 @@ final class Session {
     guard data.withUnsafeMutableBytes({ gameSave($0.baseAddress) }) else {
       throw Failure.checkpoint
     }
-    try data.write(to: resume, options: .atomic)
+    #if EMERALD_PACKAGE
+      let save = Library.directory.appendingPathComponent(cartridge.slot + ".sav")
+      try QuickResume.write(data, to: resume, save: save)
+    #else
+      try data.write(to: resume, options: .atomic)
+    #endif
   }
   private func advance(_ profile: GameProfile) {
     if !original && pair.active {

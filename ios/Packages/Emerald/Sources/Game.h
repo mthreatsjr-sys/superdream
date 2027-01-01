@@ -136,6 +136,7 @@ int regionDestination(void);
 bool journeyAt(int area,int x,int z,int callback);
 void journeyClock(bool fixed);
 void regionCells(uint16_t *out, int count);
+bool route101Grass(uint8_t *out);  // 20 by 20, including the tree edges
 
 // Decoded from Emerald's live field printer and script task. No game state is written.
 typedef struct {
