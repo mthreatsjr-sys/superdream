@@ -10,25 +10,17 @@ jobs:
       - name: Check Xcode
         run: xcodebuild -version
 
-      - name: Check available SDKs
-        run: xcodebuild -showsdks
-
-      - name: Download SuperDream
+      - name: Check out SuperDream
         uses: actions/checkout@v4
 
-      - name: Check project files
-        run: ls -la
-      - name: Check SuperDream requirements
+      - name: Install dependencies
         run: |
-          echo "Installed Xcode versions:"
-          ls -d /Applications/Xcode*.app
-          echo "Python:"
+          brew install cmake xcodegen
+
+      - name: Check requirements
+        run: |
           python3 -V
-          echo "CMake:"
           cmake --version
-          echo "XcodeGen:"
           xcodegen --version
-          echo "iPhone SDK:"
           xcrun --sdk iphoneos --show-sdk-version
-          echo "Metal compiler:"
           xcrun --sdk iphoneos --find metal
