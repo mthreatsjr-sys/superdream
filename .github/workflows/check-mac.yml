@@ -1,26 +1,17 @@
-name: Check Mac Builder
+name: Build SuperDream
 
 on:
   workflow_dispatch:
 
 jobs:
-  check:
+  build:
     runs-on: macrunner
     steps:
-      - name: Check Xcode
-        run: xcodebuild -version
-
-      - name: Check out SuperDream
+      - name: Download SuperDream
         uses: actions/checkout@v4
 
       - name: Install dependencies
-        run: |
-          brew install cmake xcodegen
+        run: brew install cmake xcodegen
 
-      - name: Check requirements
-        run: |
-          python3 -V
-          cmake --version
-          xcodegen --version
-          xcrun --sdk iphoneos --show-sdk-version
-          xcrun --sdk iphoneos --find metal
+      - name: Run SuperDream setup
+        run: ./setup open ios/superdream.xcodeproj
