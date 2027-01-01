@@ -13,3 +13,10 @@ jobs:
 
       - name: Check available SDKs
         run: xcodebuild -showsdks
+Check this repo for MacRunner compatibility.
+
+1. Read https://macrunner.dev/llms.txt and its migration guide.
+2. Check .github/workflows for pinned versions, matrices and untrusted code.
+3. Show a diff for one compatible macOS job using runs-on: macrunner. If none qualify, explain why and stop.
+4. Confirm the MacRunner GitHub App has access to this repository and jobs can start. If unsure, stop and send me https://github.com/apps/macrunner-ci-personal/installations/new.
+5. Only after I approve, apply that diff and open a pull request. Verify the job succeeded on MacRunner.
