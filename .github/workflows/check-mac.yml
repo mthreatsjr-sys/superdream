@@ -18,3 +18,17 @@ jobs:
 
       - name: Check project files
         run: ls -la
+      - name: Check SuperDream requirements
+        run: |
+          echo "Installed Xcode versions:"
+          ls -d /Applications/Xcode*.app
+          echo "Python:"
+          python3 -V
+          echo "CMake:"
+          cmake --version
+          echo "XcodeGen:"
+          xcodegen --version
+          echo "iPhone SDK:"
+          xcrun --sdk iphoneos --show-sdk-version
+          echo "Metal compiler:"
+          xcrun --sdk iphoneos --find metal
